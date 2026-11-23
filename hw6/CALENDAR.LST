@@ -1,0 +1,792 @@
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-1
+
+
+				; =============================================
+				=============== 
+				; 作业6：输出日历 
+				; 
+				; 输入：年份 1900-2099、月份 1-12 
+				; 输出：该月的月历，格式如下 
+				; 
+				;     2026  November 
+				;     Su Mo Tu We Th Fr Sa 
+				;      1  2  3  4  5  6  7 
+				;      8  9 10 11 12 13 14 
+				;     ... 
+				; 
+				; 程序结构（三个段，两个代码段）
+				： 
+				;     STACK  栈段 
+				;     DATA   数据段：提示信息、月名�
+				��、月天数表、全局变量 
+				;     CODE2  计算与输出段：所有子程�
+				��，供 CODE1 段间远调用 
+				;     CODE1  主程序段：输入、校验、�
+				��不同方式传参并调度子程序 
+				; 
+				; 参数传递方式（题目要求 3）： 
+				;     READ_NUM        寄存器传参：DX = �
+				�示字符串地址，返回 AX 
+				;     GET_START_COL   寄存器传参：BX = �
+				�，CX = 月，返回 AX = 起始列 
+				;     DAYS_IN_MONTH   堆栈传参：PUSH 年�
+				�PUSH 月，返回 AX = 天数 
+				;     PRINT_HEADER    数据段传参：直接�
+				��全局变量 YEAR、MONTH 
+				;     PRINT_GRID      数据段传参：直接�
+				��全局变量 STARTCOL、DAYS 
+				; 
+				; 跳转与调用（题目要求 4~6）： 
+				;     CODE1 与 CODE2 之间用 FAR 调用（9A
+				 机器码，压入 CS:IP）； 
+				;     CODE2 内部子程序用 NEAR 调用（E8
+				，只压 IP）； 
+				;     条件跳转是短跳转（7x，位移 1 
+				字节，-128~+127）， 
+				;     超出范围时改用“条件取反 + JM
+				P”，详见 hw6.md 第 5 节。 
+				; =============================================
+				=============== 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 栈段：本程序没有深递归，子程序
+				最多嵌套 3 层， 
+				; 每个栈帧不超过 16 字节，1KB 栈足�
+				��。 
+				; ---------------------------------------------
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-2
+
+
+				--------------- 
+ 0000				STACK SEGMENT STACK 
+ 0000  0200[			    DW 200H DUP(?)               ; 200H 个字 
+				= 1024 字节 
+	   ????			
+			 ]	
+				
+ 0400				STACK ENDS 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 数据段 
+				; ---------------------------------------------
+				--------------- 
+ 0000				DATA SEGMENT 
+ 0000  50 6C 65 61 73 65 20	    MSG_YEAR  DB 'Please input year (1900-2099)
+				: $' 
+       69 6E 70 75 74 20 79	
+       65 61 72 20 28 31 39	
+       30 30 2D 32 30 39 39	
+       29 3A 20 24		
+ 0020  50 6C 65 61 73 65 20	    MSG_MON   DB 'Please input month (1-12): $'
+				 
+       69 6E 70 75 74 20 6D	
+       6F 6E 74 68 20 28 31	
+       2D 31 32 29 3A 20 24	
+ 003C  49 6E 70 75 74 20 65	    MSG_ERR   DB 'Input error!', 0DH, 0AH, '$' 
+       72 72 6F 72 21 0D 0A	
+       24			
+ 004B  0D 0A 24			    CRLF      DB 0DH, 0AH, '$' 
+ 004E  53 75 20 4D 6F 20 54	    WEEKHEAD  DB 'Su Mo Tu We Th Fr Sa', 0DH, 0
+				AH, '$' 
+       75 20 57 65 20 54 68	
+       20 46 72 20 53 61 0D	
+       0A 24			
+				 
+				    ; 月名指针表：第 m 个月的名字�
+				�址 
+ 0065  007D R 0085 R 008E R	    MNAMEPTR  DW MNAME1, MNAME2, MNAME3, MNAME4
+				, MNAME5,  MNAME6 
+       0094 R 009A R 009E R	
+ 0071  00A3 R 00A8 R 00AF R	              DW MNAME7, MNAME8, MNAME9, MNAME1
+				0, MNAME11, MNAME12 
+       00B9 R 00C1 R 00CA R	
+ 007D  4A 61 6E 75 61 72 79	    MNAME1    DB 'January$' 
+       24			
+ 0085  46 65 62 72 75 61 72	    MNAME2    DB 'February$' 
+       79 24			
+ 008E  4D 61 72 63 68 24	    MNAME3    DB 'March$' 
+ 0094  41 70 72 69 6C 24	    MNAME4    DB 'April$' 
+ 009A  4D 61 79 24		    MNAME5    DB 'May$' 
+ 009E  4A 75 6E 65 24		    MNAME6    DB 'June$' 
+ 00A3  4A 75 6C 79 24		    MNAME7    DB 'July$' 
+ 00A8  41 75 67 75 73 74 24	    MNAME8    DB 'August$' 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-3
+
+
+ 00AF  53 65 70 74 65 6D 62	    MNAME9    DB 'September$' 
+       65 72 24			
+ 00B9  4F 63 74 6F 62 65 72	    MNAME10   DB 'October$' 
+       24			
+ 00C1  4E 6F 76 65 6D 62 65	    MNAME11   DB 'November$' 
+       72 24			
+ 00CA  44 65 63 65 6D 62 65	    MNAME12   DB 'December$' 
+       72 24			
+				 
+				    ; 平年每月天数；二月闰年时由�
+				�序 +1 
+ 00D3  1F 1C 1F 1E 1F 1E 1F	    MDTAB     DB 31,28,31,30,31,30,31,31,30,31,
+				30,31 
+       1F 1E 1F 1E 1F		
+				 
+ 00DF  06 00			    BUF       DB 6, 0, 6 DUP(0)  ; 键盘缓冲
+				：最大 6 字符、实际长度、内容 
+       0006[			
+	   00			
+			 ]	
+				
+				 
+ 00E7  0000			    YEAR      DW 0               ; 全局变量
+				：年 
+ 00E9  0000			    MONTH     DW 0               ; 全局变量
+				：月 
+ 00EB  0000			    STARTCOL  DW 0               ; 该月 1 号
+				所在列（0=Su） 
+ 00ED  0000			    DAYS      DW 0               ; 该月天数
+				 
+ 00EF				DATA ENDS 
+				 
+				; =============================================
+				=============== 
+				; CODE2：计算与输出段 
+				; =============================================
+				=============== 
+ 0000				CODE2 SEGMENT 
+				    ASSUME CS:CODE2, DS:DATA, SS:STACK 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 子程序 IS_LEAP 
+				;   参数传递：寄存器 
+				;   入口：BX = 年份 
+				;   出口：AX = 1 表示闰年，0 表示平�
+				�� 
+				;   说明：只破坏 AX；BX、CX、DX、SI�
+				�DI 都保持不变 
+				; ---------------------------------------------
+				--------------- 
+ 0000				IS_LEAP PROC NEAR 
+ 0000  51			    PUSH CX 
+ 0001  52			    PUSH DX 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-4
+
+
+				 
+ 0002  8B C3			    MOV  AX, BX 
+ 0004  33 D2			    XOR  DX, DX 
+ 0006  B9 0190			    MOV  CX, 400 
+ 0009  F7 F1			    DIV  CX                      ; 能被 400 �
+				��除 → 闰年 
+ 000B  85 D2			    TEST DX, DX 
+ 000D  74 1F			    JZ   LEAP_YES 
+				 
+ 000F  8B C3			    MOV  AX, BX 
+ 0011  33 D2			    XOR  DX, DX 
+ 0013  B9 0064			    MOV  CX, 100 
+ 0016  F7 F1			    DIV  CX                      ; 能被 100 �
+				��除但不能被 400 整除 → 平年 
+ 0018  85 D2			    TEST DX, DX 
+ 001A  74 0D			    JZ   LEAP_NO 
+				 
+ 001C  8B C3			    MOV  AX, BX 
+ 001E  33 D2			    XOR  DX, DX 
+ 0020  B9 0004			    MOV  CX, 4 
+ 0023  F7 F1			    DIV  CX                      ; 能被 4 整
+				除 → 闰年 
+ 0025  85 D2			    TEST DX, DX 
+ 0027  74 05			    JZ   LEAP_YES 
+				 
+ 0029				LEAP_NO: 
+ 0029  33 C0			    XOR  AX, AX 
+ 002B  EB 04 90			    JMP  LEAP_OUT 
+ 002E				LEAP_YES: 
+ 002E  B8 0001			    MOV  AX, 1 
+ 0031				LEAP_OUT: 
+ 0031  5A			    POP  DX 
+ 0032  59			    POP  CX 
+ 0033  C3			    RET 
+ 0034				IS_LEAP ENDP 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 子程序 DAYS_IN_MONTH 
+				;   参数传递：堆栈（远调用，返回�
+				��址占 4 字节） 
+				;     调用方式：PUSH 年 
+				;               PUSH 月 
+				;               CALL FAR PTR DAYS_IN_MONTH 
+				;               ADD  SP, 4 
+				;   出口：AX = 该月天数 
+				;   说明：只破坏 AX 
+				; ---------------------------------------------
+				--------------- 
+ 0034				DAYS_IN_MONTH PROC FAR 
+ 0034  55			    PUSH BP 
+ 0035  8B EC			    MOV  BP, SP 
+ 0037  53			    PUSH BX 
+ 0038  56			    PUSH SI 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-5
+
+
+				 
+ 0039  8B 76 06			    MOV  SI, [BP+6]              ; 远调用：
+				[BP+2]=IP, [BP+4]=CS, [BP+6]=月 
+ 003C  8B 5E 08			    MOV  BX, [BP+8]              ; [BP+8] = 年
+				 
+ 003F  83 FE 02			    CMP  SI, 2 
+ 0042  75 09			    JNE  DIM_TABLE 
+				 
+				    ; ---- 二月：28 + 闰年标志 ---- 
+ 0044  E8 0000 R		    CALL IS_LEAP                 ; AX = 1/0 
+ 0047  05 001C			    ADD  AX, 28 
+ 004A  EB 0C 90			    JMP  DIM_OUT 
+				 
+ 004D				DIM_TABLE: 
+ 004D  BE 00D3 R		    MOV  SI, OFFSET MDTAB 
+ 0050  03 76 06			    ADD  SI, [BP+6]              ; SI = &MDTAB[
+				月] 
+ 0053  4E			    DEC  SI                      ; 下标从 0 
+				开始 
+ 0054  8A 04			    MOV  AL, [SI] 
+ 0056  32 E4			    XOR  AH, AH 
+				 
+ 0058				DIM_OUT: 
+ 0058  5E			    POP  SI 
+ 0059  5B			    POP  BX 
+ 005A  5D			    POP  BP 
+ 005B  CB			    RET 
+ 005C				DAYS_IN_MONTH ENDP 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 子程序 GET_START_COL 
+				;   参数传递：寄存器 
+				;   入口：BX = 年，CX = 月 
+				;   出口：AX = 该月 1 号的列号（0=Sun
+				day ... 6=Saturday） 
+				;   算法：1900-01-01 是星期一。先算�
+				�目标月 1 号距 1900-01-01 
+				;         的天数 D，则列号 = (D + 1) mod
+				 7。 
+				;   说明：内部用寄存器 DI 累加天数
+				，用堆栈方式调用 DAYS_IN_MONTH 
+				; ---------------------------------------------
+				--------------- 
+ 005C				GET_START_COL PROC FAR 
+ 005C  55			    PUSH BP 
+ 005D  8B EC			    MOV  BP, SP 
+ 005F  53			    PUSH BX 
+ 0060  51			    PUSH CX 
+ 0061  52			    PUSH DX 
+ 0062  56			    PUSH SI 
+ 0063  57			    PUSH DI 
+				 
+ 0064  8B F3			    MOV  SI, BX                  ; SI = 目标�
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-6
+
+
+				�� 
+ 0066  8B D1			    MOV  DX, CX                  ; DX = 目标�
+				�� 
+ 0068  33 FF			    XOR  DI, DI                  ; DI = 从 190
+				0-01-01 起的天数 
+				 
+				    ; ---- 累加 1900 年到目标年之前所
+				有整年的天数 ---- 
+ 006A  B9 076C			    MOV  CX, 1900 
+ 006D				GSC_YEAR: 
+ 006D  3B CE			    CMP  CX, SI 
+ 006F  73 0E			    JAE  GSC_MONTHS 
+ 0071  81 C7 016D		    ADD  DI, 365 
+ 0075  8B D9			    MOV  BX, CX 
+ 0077  E8 0000 R		    CALL IS_LEAP                 ; 近调用，
+				AX = 1/0 
+ 007A  03 F8			    ADD  DI, AX 
+ 007C  41			    INC  CX 
+ 007D  EB EE			    JMP  GSC_YEAR 
+				 
+				    ; ---- 累加目标年 1 月到目标月之
+				前所有整月的天数 ---- 
+ 007F				GSC_MONTHS: 
+ 007F  B9 0001			    MOV  CX, 1 
+ 0082				GSC_MLOOP: 
+ 0082  3B CA			    CMP  CX, DX 
+ 0084  73 0F			    JAE  GSC_DONE 
+ 0086  56			    PUSH SI                      ; 年 
+ 0087  51			    PUSH CX                      ; 月 
+ 0088  9A 0034 ---- R		    CALL DAYS_IN_MONTH           ; 堆栈传参
+				 
+ 008D  83 C4 04			    ADD  SP, 4 
+ 0090  03 F8			    ADD  DI, AX 
+ 0092  41			    INC  CX 
+ 0093  EB ED			    JMP  GSC_MLOOP 
+				 
+ 0095				GSC_DONE: 
+ 0095  8B C7			    MOV  AX, DI 
+ 0097  33 D2			    XOR  DX, DX 
+ 0099  BB 0007			    MOV  BX, 7 
+ 009C  F7 F3			    DIV  BX                      ; DX = 天数 
+				mod 7 
+ 009E  8B C2			    MOV  AX, DX 
+ 00A0  40			    INC  AX                      ; 星期一 �
+				� 列 1 
+ 00A1  3D 0007			    CMP  AX, 7 
+ 00A4  72 03			    JB   GSC_RET 
+ 00A6  2D 0007			    SUB  AX, 7 
+ 00A9				GSC_RET: 
+ 00A9  5F			    POP  DI 
+ 00AA  5E			    POP  SI 
+ 00AB  5A			    POP  DX 
+ 00AC  59			    POP  CX 
+ 00AD  5B			    POP  BX 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-7
+
+
+ 00AE  5D			    POP  BP 
+ 00AF  CB			    RET 
+ 00B0				GET_START_COL ENDP 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 子程序 PRINT_DEC 
+				;   参数传递：寄存器 
+				;   入口：AX = 无符号整数 
+				;   功能：按十进制输出（不补前导 
+				0） 
+				;   说明：反复除以 10，余数压栈，�
+				��逆序输出； 
+				;         破坏 AX、BX、CX、DX，不改变 
+				SI、DI 
+				; ---------------------------------------------
+				--------------- 
+ 00B0				PRINT_DEC PROC NEAR 
+ 00B0  B9 0000			    MOV  CX, 0 
+ 00B3  BB 000A			    MOV  BX, 10 
+ 00B6				PD_DIV: 
+ 00B6  33 D2			    XOR  DX, DX 
+ 00B8  F7 F3			    DIV  BX 
+ 00BA  52			    PUSH DX 
+ 00BB  41			    INC  CX 
+ 00BC  3D 0000			    CMP  AX, 0 
+ 00BF  75 F5			    JNE  PD_DIV 
+ 00C1				PD_OUT: 
+ 00C1  5A			    POP  DX 
+ 00C2  80 C2 30			    ADD  DL, '0' 
+ 00C5  B4 02			    MOV  AH, 02H 
+ 00C7  CD 21			    INT  21H 
+ 00C9  E2 F6			    LOOP PD_OUT 
+ 00CB  C3			    RET 
+ 00CC				PRINT_DEC ENDP 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 子程序 PRINT_HEADER 
+				;   参数传递：数据段（直接读 YEAR�
+				�MONTH） 
+				;   功能：输出空行、年份、月名、�
+				��期标题行 
+				; ---------------------------------------------
+				--------------- 
+ 00CC				PRINT_HEADER PROC FAR 
+ 00CC  50			    PUSH AX 
+ 00CD  52			    PUSH DX 
+ 00CE  56			    PUSH SI 
+				 
+ 00CF  8D 16 004B R		    LEA  DX, CRLF 
+ 00D3  B4 09			    MOV  AH, 09H 
+ 00D5  CD 21			    INT  21H                     ; 空一行 
+				 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-8
+
+
+ 00D7  A1 00E7 R		    MOV  AX, YEAR 
+ 00DA  E8 00B0 R		    CALL PRINT_DEC               ; 输出年份
+				 
+				 
+ 00DD  B2 20			    MOV  DL, ' ' 
+ 00DF  B4 02			    MOV  AH, 02H 
+ 00E1  CD 21			    INT  21H 
+ 00E3  CD 21			    INT  21H                     ; 两个空格
+				 
+				 
+ 00E5  8B 36 00E9 R		    MOV  SI, MONTH 
+ 00E9  4E			    DEC  SI 
+ 00EA  D1 E6			    SHL  SI, 1                   ; 月名指针
+				表每项 2 字节 
+ 00EC  8B 94 0065 R		    MOV  DX, MNAMEPTR[SI] 
+ 00F0  B4 09			    MOV  AH, 09H 
+ 00F2  CD 21			    INT  21H                     ; 输出月名
+				 
+				 
+ 00F4  8D 16 004B R		    LEA  DX, CRLF 
+ 00F8  B4 09			    MOV  AH, 09H 
+ 00FA  CD 21			    INT  21H 
+				 
+ 00FC  8D 16 004E R		    LEA  DX, WEEKHEAD 
+ 0100  B4 09			    MOV  AH, 09H 
+ 0102  CD 21			    INT  21H                     ; 输出 "Su M
+				o Tu We Th Fr Sa" 
+				 
+ 0104  5E			    POP  SI 
+ 0105  5A			    POP  DX 
+ 0106  58			    POP  AX 
+ 0107  CB			    RET 
+ 0108				PRINT_HEADER ENDP 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 子程序 PRINT_GRID 
+				;   参数传递：数据段（直接读 STARTC
+				OL、DAYS） 
+				;   功能：输出月历主体。每个日期�
+				�� 3 列（右对齐 + 空格）， 
+				;         1 号之前的列用空格补齐，�
+				� 7 个日期换行。 
+				;   说明：SI = 当前日期，DI = 当前列
+				号；PRINT_DEC 不会破坏它们 
+				; ---------------------------------------------
+				--------------- 
+ 0108				PRINT_GRID PROC FAR 
+ 0108  50			    PUSH AX 
+ 0109  52			    PUSH DX 
+ 010A  56			    PUSH SI 
+ 010B  57			    PUSH DI 
+				 
+ 010C  8B 3E 00EB R		    MOV  DI, STARTCOL            ; DI = 当前�
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-9
+
+
+				��号 
+ 0110  8B 0E 00EB R		    MOV  CX, STARTCOL 
+ 0114  E3 0C			    JCXZ PG_DAYS                 ; 1 号正好�
+				��星期日，不用补空格 
+ 0116				PG_BLANK: 
+ 0116  B2 20			    MOV  DL, ' ' 
+ 0118  B4 02			    MOV  AH, 02H 
+ 011A  CD 21			    INT  21H 
+ 011C  CD 21			    INT  21H 
+ 011E  CD 21			    INT  21H                     ; 每个空列
+				输出 3 个空格 
+ 0120  E2 F4			    LOOP PG_BLANK 
+				 
+ 0122				PG_DAYS: 
+ 0122  BE 0001			    MOV  SI, 1                   ; SI = 日期 
+ 0125				PG_LOOP: 
+ 0125  3B 36 00ED R		    CMP  SI, DAYS 
+ 0129  77 29			    JA   PG_END 
+ 012B  83 FE 0A			    CMP  SI, 10 
+ 012E  73 06			    JAE  PG_TWO 
+ 0130  B2 20			    MOV  DL, ' ' 
+ 0132  B4 02			    MOV  AH, 02H 
+ 0134  CD 21			    INT  21H                     ; 一位数前
+				面补一个空格 
+ 0136				PG_TWO: 
+ 0136  8B C6			    MOV  AX, SI 
+ 0138  E8 00B0 R		    CALL PRINT_DEC 
+ 013B  B2 20			    MOV  DL, ' ' 
+ 013D  B4 02			    MOV  AH, 02H 
+ 013F  CD 21			    INT  21H                     ; 日期后跟
+				一个空格 
+				 
+ 0141  47			    INC  DI 
+ 0142  83 FF 07			    CMP  DI, 7 
+ 0145  72 0A			    JB   PG_NEXT 
+ 0147  8D 16 004B R		    LEA  DX, CRLF 
+ 014B  B4 09			    MOV  AH, 09H 
+ 014D  CD 21			    INT  21H                     ; 满 7 列换
+				行 
+ 014F  33 FF			    XOR  DI, DI 
+ 0151				PG_NEXT: 
+ 0151  46			    INC  SI 
+ 0152  EB D1			    JMP  PG_LOOP 
+				 
+ 0154				PG_END: 
+ 0154  83 FF 00			    CMP  DI, 0 
+ 0157  75 03			    JNE  PG_NEWLINE 
+ 0159  EB 09 90			    JMP  PG_OUT                  ; 条件取反
+				 + JMP：避免条件跳转超范围 
+ 015C				PG_NEWLINE: 
+ 015C  8D 16 004B R		    LEA  DX, CRLF 
+ 0160  B4 09			    MOV  AH, 09H 
+ 0162  CD 21			    INT  21H                     ; 最后一行
+				没排满，补一个换行 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-10
+
+
+ 0164				PG_OUT: 
+ 0164  5F			    POP  DI 
+ 0165  5E			    POP  SI 
+ 0166  5A			    POP  DX 
+ 0167  58			    POP  AX 
+ 0168  CB			    RET 
+ 0169				PRINT_GRID ENDP 
+				 
+ 0169				CODE2 ENDS 
+				 
+				; =============================================
+				=============== 
+				; CODE1：主程序段 
+				; =============================================
+				=============== 
+ 0000				CODE1 SEGMENT 
+				    ASSUME CS:CODE1, DS:DATA, SS:STACK 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 子程序 READ_NUM 
+				;   参数传递：寄存器 
+				;   入口：DX = 提示字符串地址 
+				;   出口：AX = 读入的数值；CF = 1 表�
+				��输入非法 
+				;   说明：调用 DOS 的 0AH 功能读一行
+				，再逐字符转成数值； 
+				;         空行、非数字、超过 65535 都
+				算非法 
+				; ---------------------------------------------
+				--------------- 
+ 0000				READ_NUM PROC NEAR 
+ 0000  53			    PUSH BX 
+ 0001  51			    PUSH CX 
+ 0002  52			    PUSH DX 
+ 0003  56			    PUSH SI 
+				 
+ 0004  B4 09			    MOV  AH, 09H 
+ 0006  CD 21			    INT  21H                     ; 输出提示
+				 
+				 
+ 0008  8D 16 00DF R		    LEA  DX, BUF 
+ 000C  B4 0A			    MOV  AH, 0AH 
+ 000E  CD 21			    INT  21H                     ; 读入一行
+				（最多 6 个字符） 
+				 
+ 0010  8D 16 004B R		    LEA  DX, CRLF 
+ 0014  B4 09			    MOV  AH, 09H 
+ 0016  CD 21			    INT  21H 
+				 
+ 0018  8A 0E 00E0 R		    MOV  CL, [BUF+1] 
+ 001C  32 ED			    XOR  CH, CH 
+ 001E  E3 29			    JCXZ RN_ERR                  ; 空行 
+				 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-11
+
+
+ 0020  8D 36 00E1 R		    LEA  SI, BUF+2 
+ 0024  33 C0			    XOR  AX, AX                  ; AX = 转换�
+				��果 
+ 0026				RN_LOOP: 
+ 0026  8A 1C			    MOV  BL, [SI] 
+ 0028  80 FB 30			    CMP  BL, '0' 
+ 002B  72 1C			    JB   RN_ERR 
+ 002D  80 FB 39			    CMP  BL, '9' 
+ 0030  77 17			    JA   RN_ERR 
+				 
+ 0032  BA 000A			    MOV  DX, 10 
+ 0035  F7 E2			    MUL  DX                      ; DX:AX = AX �
+				� 10 
+ 0037  85 D2			    TEST DX, DX 
+ 0039  75 0E			    JNZ  RN_ERR                  ; 超过 65535
+				 
+				 
+ 003B  80 EB 30			    SUB  BL, '0' 
+ 003E  32 FF			    XOR  BH, BH 
+ 0040  03 C3			    ADD  AX, BX                  ; AX = AX × 1
+				0 + 当前位 
+ 0042  46			    INC  SI 
+ 0043  E2 E1			    LOOP RN_LOOP 
+				 
+ 0045  F8			    CLC 
+ 0046  EB 02 90			    JMP  RN_OUT 
+ 0049				RN_ERR: 
+ 0049  F9			    STC 
+ 004A				RN_OUT: 
+ 004A  5E			    POP  SI 
+ 004B  5A			    POP  DX 
+ 004C  59			    POP  CX 
+ 004D  5B			    POP  BX 
+ 004E  C3			    RET 
+ 004F				READ_NUM ENDP 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 主程序 
+				; ---------------------------------------------
+				--------------- 
+ 004F				START: 
+ 004F  B8 ---- R		    MOV  AX, DATA 
+ 0052  8E D8			    MOV  DS, AX 
+				 
+				    ; ---- 输入年份并校验 1900-2099 ----
+				 
+ 0054  8D 16 0000 R		    LEA  DX, MSG_YEAR 
+ 0058  E8 0000 R		    CALL READ_NUM 
+ 005B  72 55			    JC   INPUT_ERR 
+ 005D  3D 076C			    CMP  AX, 1900 
+ 0060  72 50			    JB   INPUT_ERR 
+ 0062  3D 0833			    CMP  AX, 2099 
+ 0065  77 4B			    JA   INPUT_ERR 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Page     1-12
+
+
+ 0067  A3 00E7 R		    MOV  YEAR, AX 
+				 
+				    ; ---- 输入月份并校验 1-12 ---- 
+ 006A  8D 16 0020 R		    LEA  DX, MSG_MON 
+ 006E  E8 0000 R		    CALL READ_NUM 
+ 0071  72 3F			    JC   INPUT_ERR 
+ 0073  3D 0001			    CMP  AX, 1 
+ 0076  72 3A			    JB   INPUT_ERR 
+ 0078  3D 000C			    CMP  AX, 12 
+ 007B  77 35			    JA   INPUT_ERR 
+ 007D  A3 00E9 R		    MOV  MONTH, AX 
+				 
+				    ; ---- 求本月天数：堆栈传参，段
+				间远调用 ---- 
+ 0080  FF 36 00E7 R		    PUSH YEAR 
+ 0084  FF 36 00E9 R		    PUSH MONTH 
+ 0088  9A 0034 ---- R		    CALL FAR PTR DAYS_IN_MONTH 
+ 008D  83 C4 04			    ADD  SP, 4 
+ 0090  A3 00ED R		    MOV  DAYS, AX 
+				 
+				    ; ---- 求 1 号的列号：寄存器传参
+				，段间远调用 ---- 
+ 0093  8B 1E 00E7 R		    MOV  BX, YEAR 
+ 0097  8B 0E 00E9 R		    MOV  CX, MONTH 
+ 009B  9A 005C ---- R		    CALL FAR PTR GET_START_COL 
+ 00A0  A3 00EB R		    MOV  STARTCOL, AX 
+				 
+				    ; ---- 输出表头：数据段传参，段
+				间远调用 ---- 
+ 00A3  9A 00CC ---- R		    CALL FAR PTR PRINT_HEADER 
+				 
+				    ; ---- 输出月历主体：数据段传参
+				，段间远调用 ---- 
+ 00A8  9A 0108 ---- R		    CALL FAR PTR PRINT_GRID 
+				 
+ 00AD  B8 4C00			    MOV  AX, 4C00H 
+ 00B0  CD 21			    INT  21H                     ; 正常返回
+				 DOS 
+				 
+ 00B2				INPUT_ERR: 
+ 00B2  8D 16 003C R		    LEA  DX, MSG_ERR 
+ 00B6  B4 09			    MOV  AH, 09H 
+ 00B8  CD 21			    INT  21H 
+ 00BA  B8 4C01			    MOV  AX, 4C01H 
+ 00BD  CD 21			    INT  21H                     ; 输入非法
+				，带错误码返回 
+				 
+ 00BF				CODE1 ENDS 
+				 
+				END START 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Symbols-1
+
+
+Segments and Groups:
+
+                N a m e         	Length	 Align	Combine Class
+
+CODE1  . . . . . . . . . . . . .  	00BF	PARA	NONE	
+CODE2  . . . . . . . . . . . . .  	0169	PARA	NONE	
+DATA . . . . . . . . . . . . . .  	00EF	PARA	NONE	
+STACK  . . . . . . . . . . . . .  	0400	PARA	STACK	
+
+Symbols:            
+
+                N a m e         	Type	 Value	 Attr
+
+BUF  . . . . . . . . . . . . . .  	L BYTE	00DF	DATA
+
+CRLF . . . . . . . . . . . . . .  	L BYTE	004B	DATA
+
+DAYS . . . . . . . . . . . . . .  	L WORD	00ED	DATA
+DAYS_IN_MONTH  . . . . . . . . .  	F PROC	0034	CODE2	Length = 0028
+DIM_OUT  . . . . . . . . . . . .  	L NEAR	0058	CODE2
+DIM_TABLE  . . . . . . . . . . .  	L NEAR	004D	CODE2
+
+GET_START_COL  . . . . . . . . .  	F PROC	005C	CODE2	Length = 0054
+GSC_DONE . . . . . . . . . . . .  	L NEAR	0095	CODE2
+GSC_MLOOP  . . . . . . . . . . .  	L NEAR	0082	CODE2
+GSC_MONTHS . . . . . . . . . . .  	L NEAR	007F	CODE2
+GSC_RET  . . . . . . . . . . . .  	L NEAR	00A9	CODE2
+GSC_YEAR . . . . . . . . . . . .  	L NEAR	006D	CODE2
+
+INPUT_ERR  . . . . . . . . . . .  	L NEAR	00B2	CODE1
+IS_LEAP  . . . . . . . . . . . .  	N PROC	0000	CODE2	Length = 0034
+
+LEAP_NO  . . . . . . . . . . . .  	L NEAR	0029	CODE2
+LEAP_OUT . . . . . . . . . . . .  	L NEAR	0031	CODE2
+LEAP_YES . . . . . . . . . . . .  	L NEAR	002E	CODE2
+
+MDTAB  . . . . . . . . . . . . .  	L BYTE	00D3	DATA
+MNAME1 . . . . . . . . . . . . .  	L BYTE	007D	DATA
+MNAME10  . . . . . . . . . . . .  	L BYTE	00B9	DATA
+MNAME11  . . . . . . . . . . . .  	L BYTE	00C1	DATA
+MNAME12  . . . . . . . . . . . .  	L BYTE	00CA	DATA
+MNAME2 . . . . . . . . . . . . .  	L BYTE	0085	DATA
+MNAME3 . . . . . . . . . . . . .  	L BYTE	008E	DATA
+MNAME4 . . . . . . . . . . . . .  	L BYTE	0094	DATA
+MNAME5 . . . . . . . . . . . . .  	L BYTE	009A	DATA
+MNAME6 . . . . . . . . . . . . .  	L BYTE	009E	DATA
+MNAME7 . . . . . . . . . . . . .  	L BYTE	00A3	DATA
+MNAME8 . . . . . . . . . . . . .  	L BYTE	00A8	DATA
+MNAME9 . . . . . . . . . . . . .  	L BYTE	00AF	DATA
+MNAMEPTR . . . . . . . . . . . .  	L WORD	0065	DATA
+MONTH  . . . . . . . . . . . . .  	L WORD	00E9	DATA
+MSG_ERR  . . . . . . . . . . . .  	L BYTE	003C	DATA
+MSG_MON  . . . . . . . . . . . .  	L BYTE	0020	DATA
+MSG_YEAR . . . . . . . . . . . .  	L BYTE	0000	DATA
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:48:58
+                                                             Symbols-2
+
+
+
+PD_DIV . . . . . . . . . . . . .  	L NEAR	00B6	CODE2
+PD_OUT . . . . . . . . . . . . .  	L NEAR	00C1	CODE2
+PG_BLANK . . . . . . . . . . . .  	L NEAR	0116	CODE2
+PG_DAYS  . . . . . . . . . . . .  	L NEAR	0122	CODE2
+PG_END . . . . . . . . . . . . .  	L NEAR	0154	CODE2
+PG_LOOP  . . . . . . . . . . . .  	L NEAR	0125	CODE2
+PG_NEWLINE . . . . . . . . . . .  	L NEAR	015C	CODE2
+PG_NEXT  . . . . . . . . . . . .  	L NEAR	0151	CODE2
+PG_OUT . . . . . . . . . . . . .  	L NEAR	0164	CODE2
+PG_TWO . . . . . . . . . . . . .  	L NEAR	0136	CODE2
+PRINT_DEC  . . . . . . . . . . .  	N PROC	00B0	CODE2	Length = 001C
+PRINT_GRID . . . . . . . . . . .  	F PROC	0108	CODE2	Length = 0061
+PRINT_HEADER . . . . . . . . . .  	F PROC	00CC	CODE2	Length = 003C
+
+READ_NUM . . . . . . . . . . . .  	N PROC	0000	CODE1	Length = 004F
+RN_ERR . . . . . . . . . . . . .  	L NEAR	0049	CODE1
+RN_LOOP  . . . . . . . . . . . .  	L NEAR	0026	CODE1
+RN_OUT . . . . . . . . . . . . .  	L NEAR	004A	CODE1
+
+START  . . . . . . . . . . . . .  	L NEAR	004F	CODE1
+STARTCOL . . . . . . . . . . . .  	L WORD	00EB	DATA
+
+WEEKHEAD . . . . . . . . . . . .  	L BYTE	004E	DATA
+
+YEAR . . . . . . . . . . . . . .  	L WORD	00E7	DATA
+
+@FILENAME  . . . . . . . . . . .  	TEXT  calendar		
+
+
+    500 Source  Lines
+    500 Total   Lines
+     62 Symbols
+
+  51032 + 449128 Bytes symbol space free
+
+      0 Warning Errors
+      0 Severe  Errors

@@ -1,0 +1,53 @@
+-u
+07B9:0000 B8AA07        MOV	AX,07AA                            
+07B9:0003 8ED8          MOV	DS,AX                              
+07B9:0005 8D160000      LEA	DX,[0000]                          
+07B9:0009 E86400        CALL	0070                               
+07B9:000C 7255          JB	0063                               
+07B9:000E 3D6C07        CMP	AX,076C                            
+07B9:0011 7250          JB	0063                               
+07B9:0013 3D3308        CMP	AX,0833                            
+07B9:0016 774B          JA	0063                               
+07B9:0018 A3E700        MOV	[00E7],AX                          
+07B9:001B 8D162000      LEA	DX,[0020]                          
+07B9:001F E84E00        CALL	0070                               
+-u
+07B9:0022 723F          JB	0063                               
+07B9:0024 3D0100        CMP	AX,0001                            
+07B9:0027 723A          JB	0063                               
+07B9:0029 3D0C00        CMP	AX,000C                            
+07B9:002C 7735          JA	0063                               
+07B9:002E A3E900        MOV	[00E9],AX                          
+07B9:0031 FF36E700      PUSH	[00E7]                             
+07B9:0035 FF36E900      PUSH	[00E9]                             
+07B9:0039 9A3400C507    CALL	07C5:0034                          
+07B9:003E 83C404        ADD	SP,+04                             
+07B9:0041 A3ED00        MOV	[00ED],AX                          
+-u
+07B9:0044 8B1EE700      MOV	BX,[00E7]                          
+07B9:0048 8B0EE900      MOV	CX,[00E9]                          
+07B9:004C 9A5C00C507    CALL	07C5:005C                          
+07B9:0051 A3EB00        MOV	[00EB],AX                          
+07B9:0054 9A1C00D007    CALL	07D0:001C                          
+07B9:0059 9A5E00D007    CALL	07D0:005E                          
+07B9:005E B8004C        MOV	AX,4C00                            
+07B9:0061 CD21          INT	21                                 
+07B9:0063 8D163C00      LEA	DX,[003C]                          
+-u
+07B9:0067 B409          MOV	AH,09                              
+07B9:0069 CD21          INT	21                                 
+07B9:006B B8014C        MOV	AX,4C01                            
+07B9:006E CD21          INT	21                                 
+07B9:0070 53            PUSH	BX                                 
+07B9:0071 51            PUSH	CX                                 
+07B9:0072 52            PUSH	DX                                 
+07B9:0073 56            PUSH	SI                                 
+07B9:0074 B409          MOV	AH,09                              
+07B9:0076 CD21          INT	21                                 
+07B9:0078 8D16DF00      LEA	DX,[00DF]                          
+07B9:007C B40A          MOV	AH,0A                              
+07B9:007E CD21          INT	21                                 
+07B9:0080 8D164B00      LEA	DX,[004B]                          
+07B9:0084 B409          MOV	AH,09                              
+07B9:0086 CD21          INT	21                                 
+-q

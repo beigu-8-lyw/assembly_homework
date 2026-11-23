@@ -1,0 +1,9 @@
+
+ Start  Stop   Length Name                   Class
+ 00000H 003FFH 00400H STACK                  
+ 00400H 004EFH 000F0H DATA                   DATA
+ 004F0H 005AEH 000BFH CODE                   CODE
+ 005B0H 0065FH 000B0H CALC                   CODE
+ 00660H 0072AH 000CBH PRINTC                 CODE
+
+Program entry point at 004F:0000

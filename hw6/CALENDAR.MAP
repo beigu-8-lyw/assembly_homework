@@ -1,0 +1,8 @@
+
+ Start  Stop   Length Name                   Class
+ 00000H 003FFH 00400H STACK                  
+ 00400H 004EEH 000EFH DATA                   
+ 004F0H 00658H 00169H CODE2                  
+ 00660H 0071EH 000BFH CODE1                  
+
+Program entry point at 0066:004F

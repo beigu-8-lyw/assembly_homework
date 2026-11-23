@@ -1,0 +1,78 @@
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:59:15
+                                                             Page     1-1
+
+
+				; =============================================
+				=============== 
+				; calltest 演示程序（主模块 callm.asm�
+				� 
+				; 三种调用方式各一次，用于单步观
+				察 CS、IP、SP 和栈内容： 
+				;   ① CALL LOCAL_PROC     同段、同文件 
+				    → E8 
+				;   ② CALL REMOTE_NEAR    同段、跨文件 
+				    → E8 + 外部重定位 
+				;   ③ CALL REMOTE_FAR     跨段、跨文件 
+				    → 9A + 外部重定位 
+				; =============================================
+				=============== 
+				EXTRN REMOTE_NEAR:NEAR 
+				EXTRN REMOTE_FAR:FAR 
+				 
+ 0000				STACK SEGMENT STACK 
+ 0000  0100[			    DW 100H DUP(?) 
+	   ????			
+			 ]	
+				
+ 0200				STACK ENDS 
+				 
+ 0000				CODE SEGMENT PUBLIC 'CODE' 
+				    ASSUME CS:CODE, SS:STACK 
+				 
+ 0000				START: 
+ 0000  E8 0010 R		    CALL LOCAL_PROC 
+ 0003  E8 0000 E		    CALL REMOTE_NEAR 
+ 0006  9A 0000 ---- E		    CALL FAR PTR REMOTE_FAR 
+ 000B  B8 4C00			    MOV  AX, 4C00H 
+ 000E  CD 21			    INT  21H 
+				 
+ 0010				LOCAL_PROC PROC NEAR 
+ 0010  B8 1111			    MOV  AX, 1111H 
+ 0013  C3			    RET 
+ 0014				LOCAL_PROC ENDP 
+				 
+ 0014				CODE ENDS 
+				END START 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:59:15
+                                                             Symbols-1
+
+
+Segments and Groups:
+
+                N a m e         	Length	 Align	Combine Class
+
+CODE . . . . . . . . . . . . . .  	0014	PARA	PUBLIC	'CODE'
+STACK  . . . . . . . . . . . . .  	0200	PARA	STACK	
+
+Symbols:            
+
+                N a m e         	Type	 Value	 Attr
+
+LOCAL_PROC . . . . . . . . . . .  	N PROC	0010	CODE	Length = 0004
+
+REMOTE_FAR . . . . . . . . . . .  	L FAR 	0000		External
+REMOTE_NEAR  . . . . . . . . . .  	L NEAR	0000		External
+
+START  . . . . . . . . . . . . .  	L NEAR	0000	CODE
+
+@FILENAME  . . . . . . . . . . .  	TEXT  callm		
+
+
+     31 Source  Lines
+     31 Total   Lines
+      8 Symbols
+
+  51174 + 465370 Bytes symbol space free
+
+      0 Warning Errors
+      0 Severe  Errors

@@ -1,0 +1,206 @@
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:10
+                                                             Page     1-1
+
+
+				; =============================================
+				=============== 
+				; 模块 2：input.asm —— 键盘输入 
+				; 
+				; 本模块的 CODE 段与 main.asm 的 CODE �
+				�同名同类， 
+				; 链接后合并成一个段，所以 READ_NUM
+				 是“跨文件、同段”的近过程： 
+				;   main.asm 中的 CALL READ_NUM 生成 E8（�
+				��调用）， 
+				;   偏移由 LINK 在链接时填入（列表�
+				��件中标记为 E）。 
+				; =============================================
+				=============== 
+				INCLUDE macros.inc 
+			     C	; =============================================
+				=============== 
+			     C	; macros.inc —— 公共宏定义（被 4 个
+				源程序 INCLUDE） 
+			     C	; 
+			     C	; 宏在“汇编阶段”被文本展开，不
+				产生 CALL/RET，也没有栈开销； 
+			     C	; 与过程（子程序）相比：省去调用
+				/返回开销，但每用一次代码就复制�
+				��份。 
+			     C	; =============================================
+				=============== 
+			     C	 
+			     C	; 输出以 '$' 结尾的字符串：PRINT_STR 
+				MSG_YEAR 
+			     C	PRINT_STR MACRO msg 
+			     C	    LEA  DX, msg 
+			     C	    MOV  AH, 09H 
+			     C	    INT  21H 
+			     C	ENDM 
+			     C	 
+			     C	; 输出一个字符：PUTCH 'A' 
+			     C	PUTCH MACRO ch 
+			     C	    MOV  DL, ch 
+			     C	    MOV  AH, 02H 
+			     C	    INT  21H 
+			     C	ENDM 
+			     C	 
+			     C	; 输出回车换行（宏可以嵌套调用其
+				他宏） 
+			     C	NEWLINE MACRO 
+			     C	    PUTCH 0DH 
+			     C	    PUTCH 0AH 
+			     C	ENDM 
+			     C	 
+			     C	; 依次压栈 4 个寄存器，出栈顺序相
+				反 
+			     C	PUSH4 MACRO r1, r2, r3, r4 
+			     C	    PUSH r1 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:10
+                                                             Page     1-2
+
+
+			     C	    PUSH r2 
+			     C	    PUSH r3 
+			     C	    PUSH r4 
+			     C	ENDM 
+			     C	 
+			     C	POP4 MACRO r1, r2, r3, r4 
+			     C	    POP  r4 
+			     C	    POP  r3 
+			     C	    POP  r2 
+			     C	    POP  r1 
+			     C	ENDM 
+				 
+				 
+				EXTRN BUF:BYTE, CRLF:BYTE 
+				 
+				; 用空段声明“借用” main.asm 中的�
+				�据段，只为了 ASSUME DS:DATA 
+ 0000				DATA SEGMENT PUBLIC 'DATA' 
+ 0000				DATA ENDS 
+				 
+ 0000				CODE SEGMENT PUBLIC 'CODE' 
+				    ASSUME CS:CODE, DS:DATA 
+				 
+				    PUBLIC READ_NUM 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; READ_NUM 
+				;   入口：DX = 提示字符串地址 
+				;   出口：AX = 数值；CF = 1 表示输入�
+				��法 
+				; ---------------------------------------------
+				--------------- 
+ 0000				READ_NUM PROC NEAR 
+ 0000  53			    PUSH BX 
+ 0001  51			    PUSH CX 
+ 0002  52			    PUSH DX 
+ 0003  56			    PUSH SI 
+				 
+ 0004  B4 09			    MOV  AH, 09H 
+ 0006  CD 21			    INT  21H                      ; 输出提�
+				� 
+				 
+ 0008  8D 16 0000 E		    LEA  DX, BUF 
+ 000C  B4 0A			    MOV  AH, 0AH 
+ 000E  CD 21			    INT  21H                      ; 读入一�
+				� 
+				 
+				    PRINT_STR CRLF                ; 宏展开�
+				�LEA DX,CRLF / MOV AH,9 / INT 21H 
+ 0010  8D 16 0000 E          1	    LEA  DX, CRLF 
+ 0014  B4 09                 1	    MOV  AH, 09H 
+ 0016  CD 21                 1	    INT  21H 
+				 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:10
+                                                             Page     1-3
+
+
+ 0018  8A 0E 0001 E		    MOV  CL, [BUF+1] 
+ 001C  32 ED			    XOR  CH, CH 
+ 001E  E3 29			    JCXZ RN_ERR                   ; 空行 
+				 
+ 0020  8D 36 0002 E		    LEA  SI, BUF+2 
+ 0024  33 C0			    XOR  AX, AX 
+ 0026				RN_LOOP: 
+ 0026  8A 1C			    MOV  BL, [SI] 
+ 0028  80 FB 30			    CMP  BL, '0' 
+ 002B  72 1C			    JB   RN_ERR 
+ 002D  80 FB 39			    CMP  BL, '9' 
+ 0030  77 17			    JA   RN_ERR 
+				 
+ 0032  BA 000A			    MOV  DX, 10 
+ 0035  F7 E2			    MUL  DX                       ; DX:AX = AX 
+				× 10 
+ 0037  85 D2			    TEST DX, DX 
+ 0039  75 0E			    JNZ  RN_ERR                   ; 超过 6553
+				5 
+				 
+ 003B  80 EB 30			    SUB  BL, '0' 
+ 003E  32 FF			    XOR  BH, BH 
+ 0040  03 C3			    ADD  AX, BX 
+ 0042  46			    INC  SI 
+ 0043  E2 E1			    LOOP RN_LOOP 
+				 
+ 0045  F8			    CLC 
+ 0046  EB 02 90			    JMP  RN_OUT 
+ 0049				RN_ERR: 
+ 0049  F9			    STC 
+ 004A				RN_OUT: 
+ 004A  5E			    POP  SI 
+ 004B  5A			    POP  DX 
+ 004C  59			    POP  CX 
+ 004D  5B			    POP  BX 
+ 004E  C3			    RET 
+ 004F				READ_NUM ENDP 
+				 
+ 004F				CODE ENDS 
+				END 
+
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:10
+                                                             Symbols-1
+
+
+Macros:
+
+		N a m e			Lines
+
+NEWLINE  . . . . . . . . . . . .  	   2
+POP4 . . . . . . . . . . . . . .  	   4
+PRINT_STR  . . . . . . . . . . .  	   3
+PUSH4  . . . . . . . . . . . . .  	   4
+PUTCH  . . . . . . . . . . . . .  	   3
+
+Segments and Groups:
+
+                N a m e         	Length	 Align	Combine Class
+
+CODE . . . . . . . . . . . . . .  	004F	PARA	PUBLIC	'CODE'
+DATA . . . . . . . . . . . . . .  	0000	PARA	PUBLIC	'DATA'
+
+Symbols:            
+
+                N a m e         	Type	 Value	 Attr
+
+BUF  . . . . . . . . . . . . . .  	V BYTE	0000		External
+
+CRLF . . . . . . . . . . . . . .  	V BYTE	0000		External
+
+READ_NUM . . . . . . . . . . . .  	N PROC	0000	CODE	Global	Length = 004F
+RN_ERR . . . . . . . . . . . . .  	L NEAR	0049	CODE
+RN_LOOP  . . . . . . . . . . . .  	L NEAR	0026	CODE
+RN_OUT . . . . . . . . . . . . .  	L NEAR	004A	CODE
+
+@FILENAME  . . . . . . . . . . .  	TEXT  input		
+
+
+    120 Source  Lines
+    124 Total   Lines
+     15 Symbols
+
+  51100 + 449060 Bytes symbol space free
+
+      0 Warning Errors
+      0 Severe  Errors

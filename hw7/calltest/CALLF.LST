@@ -1,0 +1,42 @@
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:59:23
+                                                             Page     1-1
+
+
+				; calltest 演示程序（独立段模块 callf
+				.asm） 
+ 0000				FARCODE SEGMENT PUBLIC 'FARCODE' 
+				    ASSUME CS:FARCODE 
+				    PUBLIC REMOTE_FAR 
+ 0000				REMOTE_FAR PROC FAR 
+ 0000  B9 3333			    MOV  CX, 3333H 
+ 0003  CB			    RET 
+ 0004				REMOTE_FAR ENDP 
+ 0004				FARCODE ENDS 
+				END 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:59:23
+                                                             Symbols-1
+
+
+Segments and Groups:
+
+                N a m e         	Length	 Align	Combine Class
+
+FARCODE  . . . . . . . . . . . .  	0004	PARA	PUBLIC	'FARCODE'
+
+Symbols:            
+
+                N a m e         	Type	 Value	 Attr
+
+REMOTE_FAR . . . . . . . . . . .  	F PROC	0000	FARCODE	Global	Length = 0004
+
+@FILENAME  . . . . . . . . . . .  	TEXT  callf		
+
+
+     10 Source  Lines
+     10 Total   Lines
+      4 Symbols
+
+  51256 + 465288 Bytes symbol space free
+
+      0 Warning Errors
+      0 Severe  Errors

@@ -1,0 +1,7 @@
+
+ Start  Stop   Length Name                   Class
+ 00000H 001FFH 00200H STACK                  
+ 00200H 00223H 00024H CODE                   CODE
+ 00230H 00233H 00004H FARCODE                FARCODE
+
+Program entry point at 0020:0000

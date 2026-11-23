@@ -1,0 +1,52 @@
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:50:51
+                                                             Page     1-1
+
+
+ 0000				CODE SEGMENT 
+				    ASSUME CS:CODE 
+ 0000				START: 
+ 0000  3D 0000			    CMP AX, 0 
+ 0003  74 03			    JE  SKIP               ; 条件取反，跳
+				过下面的 JMP 
+ 0005  E9 00D0 R		    JMP TARGET             ; 用 JMP（E9，可
+				跨 64K）代替远距离条件跳转 
+ 0008				SKIP: 
+ 0008  0064[			    DW 100 DUP(0) 
+	   0000			
+			 ]	
+				
+ 00D0				TARGET: 
+ 00D0  B8 4C00			    MOV AX, 4C00H 
+ 00D3  CD 21			    INT 21H 
+ 00D5				CODE ENDS 
+				END START 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:50:51
+                                                             Symbols-1
+
+
+Segments and Groups:
+
+                N a m e         	Length	 Align	Combine Class
+
+CODE . . . . . . . . . . . . . .  	00D5	PARA	NONE	
+
+Symbols:            
+
+                N a m e         	Type	 Value	 Attr
+
+SKIP . . . . . . . . . . . . . .  	L NEAR	0008	CODE
+START  . . . . . . . . . . . . .  	L NEAR	0000	CODE
+
+TARGET . . . . . . . . . . . . .  	L NEAR	00D0	CODE
+
+@FILENAME  . . . . . . . . . . .  	TEXT  range2		
+
+
+     13 Source  Lines
+     13 Total   Lines
+      6 Symbols
+
+  51202 + 465342 Bytes symbol space free
+
+      0 Warning Errors
+      0 Severe  Errors

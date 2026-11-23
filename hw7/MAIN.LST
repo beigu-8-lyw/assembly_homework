@@ -1,0 +1,333 @@
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:33
+                                                             Page     1-1
+
+
+				; =============================================
+				=============== 
+				; 作业7：多模块实现输出日历 
+				; 模块 1：main.asm —— 栈段、数据段
+				、主程序 
+				; 
+				; 四个源程序的分工： 
+				;   main.asm   栈段 + 数据段 + 主程序�
+				�START） 
+				;   input.asm  键盘输入 READ_NUM（与 main
+				.asm 共用 CODE 段） 
+				;   calc.asm   日期计算 IS_LEAP / DAYS_IN_M
+				ONTH / GET_START_COL（段 CALC） 
+				;   print.asm  输出 PRINT_DEC / PRINT_HEADER 
+				/ PRINT_GRID（段 PRINTC） 
+				;   macros.inc 公共宏（PRINT_STR / PUTCH / 
+				NEWLINE / PUSH4 / POP4） 
+				; =============================================
+				=============== 
+				INCLUDE macros.inc 
+			     C	; =============================================
+				=============== 
+			     C	; macros.inc —— 公共宏定义（被 4 个
+				源程序 INCLUDE） 
+			     C	; 
+			     C	; 宏在“汇编阶段”被文本展开，不
+				产生 CALL/RET，也没有栈开销； 
+			     C	; 与过程（子程序）相比：省去调用
+				/返回开销，但每用一次代码就复制�
+				��份。 
+			     C	; =============================================
+				=============== 
+			     C	 
+			     C	; 输出以 '$' 结尾的字符串：PRINT_STR 
+				MSG_YEAR 
+			     C	PRINT_STR MACRO msg 
+			     C	    LEA  DX, msg 
+			     C	    MOV  AH, 09H 
+			     C	    INT  21H 
+			     C	ENDM 
+			     C	 
+			     C	; 输出一个字符：PUTCH 'A' 
+			     C	PUTCH MACRO ch 
+			     C	    MOV  DL, ch 
+			     C	    MOV  AH, 02H 
+			     C	    INT  21H 
+			     C	ENDM 
+			     C	 
+			     C	; 输出回车换行（宏可以嵌套调用其
+				他宏） 
+			     C	NEWLINE MACRO 
+			     C	    PUTCH 0DH 
+			     C	    PUTCH 0AH 
+			     C	ENDM 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:33
+                                                             Page     1-2
+
+
+			     C	 
+			     C	; 依次压栈 4 个寄存器，出栈顺序相
+				反 
+			     C	PUSH4 MACRO r1, r2, r3, r4 
+			     C	    PUSH r1 
+			     C	    PUSH r2 
+			     C	    PUSH r3 
+			     C	    PUSH r4 
+			     C	ENDM 
+			     C	 
+			     C	POP4 MACRO r1, r2, r3, r4 
+			     C	    POP  r4 
+			     C	    POP  r3 
+			     C	    POP  r2 
+			     C	    POP  r1 
+			     C	ENDM 
+				 
+				 
+				; ---- 其他模块中定义的符号 ---- 
+				EXTRN READ_NUM:NEAR 
+				EXTRN DAYS_IN_MONTH:FAR, GET_START_COL:FAR 
+				EXTRN PRINT_HEADER:FAR, PRINT_GRID:FAR 
+				 
+ 0000				STACK SEGMENT STACK 
+ 0000  0200[			    DW 200H DUP(?)               ; 1KB 栈 
+	   ????			
+			 ]	
+				
+ 0400				STACK ENDS 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; 数据段：本模块定义全部数据并 PU
+				BLIC，供其他模块 EXTRN 
+				; 其他模块用空的 DATA SEGMENT PUBLIC 'DA
+				TA' 声明同一个段， 
+				; 以便 ASSUME DS:DATA；链接时这些同名
+				同类的段会合并。 
+				; ---------------------------------------------
+				--------------- 
+ 0000				DATA SEGMENT PUBLIC 'DATA' 
+				    PUBLIC MSG_YEAR, MSG_MON, MSG_ERR, CRLF, WE
+				EKHEAD 
+				    PUBLIC MNAMEPTR, MDTAB, BUF 
+				    PUBLIC YEAR, MONTH, STARTCOL, DAYS 
+				 
+ 0000  50 6C 65 61 73 65 20	    MSG_YEAR  DB 'Please input year (1900-2099)
+				: $' 
+       69 6E 70 75 74 20 79	
+       65 61 72 20 28 31 39	
+       30 30 2D 32 30 39 39	
+       29 3A 20 24		
+ 0020  50 6C 65 61 73 65 20	    MSG_MON   DB 'Please input month (1-12): $'
+				 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:33
+                                                             Page     1-3
+
+
+       69 6E 70 75 74 20 6D	
+       6F 6E 74 68 20 28 31	
+       2D 31 32 29 3A 20 24	
+ 003C  49 6E 70 75 74 20 65	    MSG_ERR   DB 'Input error!', 0DH, 0AH, '$' 
+       72 72 6F 72 21 0D 0A	
+       24			
+ 004B  0D 0A 24			    CRLF      DB 0DH, 0AH, '$' 
+ 004E  53 75 20 4D 6F 20 54	    WEEKHEAD  DB 'Su Mo Tu We Th Fr Sa', 0DH, 0
+				AH, '$' 
+       75 20 57 65 20 54 68	
+       20 46 72 20 53 61 0D	
+       0A 24			
+				 
+ 0065  007D R 0085 R 008E R	    MNAMEPTR  DW MNAME1, MNAME2, MNAME3, MNAME4
+				, MNAME5,  MNAME6 
+       0094 R 009A R 009E R	
+ 0071  00A3 R 00A8 R 00AF R	              DW MNAME7, MNAME8, MNAME9, MNAME1
+				0, MNAME11, MNAME12 
+       00B9 R 00C1 R 00CA R	
+ 007D  4A 61 6E 75 61 72 79	    MNAME1    DB 'January$' 
+       24			
+ 0085  46 65 62 72 75 61 72	    MNAME2    DB 'February$' 
+       79 24			
+ 008E  4D 61 72 63 68 24	    MNAME3    DB 'March$' 
+ 0094  41 70 72 69 6C 24	    MNAME4    DB 'April$' 
+ 009A  4D 61 79 24		    MNAME5    DB 'May$' 
+ 009E  4A 75 6E 65 24		    MNAME6    DB 'June$' 
+ 00A3  4A 75 6C 79 24		    MNAME7    DB 'July$' 
+ 00A8  41 75 67 75 73 74 24	    MNAME8    DB 'August$' 
+ 00AF  53 65 70 74 65 6D 62	    MNAME9    DB 'September$' 
+       65 72 24			
+ 00B9  4F 63 74 6F 62 65 72	    MNAME10   DB 'October$' 
+       24			
+ 00C1  4E 6F 76 65 6D 62 65	    MNAME11   DB 'November$' 
+       72 24			
+ 00CA  44 65 63 65 6D 62 65	    MNAME12   DB 'December$' 
+       72 24			
+				 
+ 00D3  1F 1C 1F 1E 1F 1E 1F	    MDTAB     DB 31,28,31,30,31,30,31,31,30,31,
+				30,31 
+       1F 1E 1F 1E 1F		
+				 
+ 00DF  06 00			    BUF       DB 6, 0, 6 DUP(0) 
+       0006[			
+	   00			
+			 ]	
+				
+				 
+ 00E7  0000			    YEAR      DW 0 
+ 00E9  0000			    MONTH     DW 0 
+ 00EB  0000			    STARTCOL  DW 0 
+ 00ED  0000			    DAYS      DW 0 
+ 00EF				DATA ENDS 
+				 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:33
+                                                             Page     1-4
+
+
+				; ---------------------------------------------
+				--------------- 
+				; CODE 段：与 input.asm 的同名段合并�
+				�一个段， 
+				; 所以 CALL READ_NUM 是段内近调用（E8�
+				��。 
+				; ---------------------------------------------
+				--------------- 
+ 0000				CODE SEGMENT PUBLIC 'CODE' 
+				    ASSUME CS:CODE, DS:DATA, SS:STACK 
+				 
+ 0000				START: 
+ 0000  B8 ---- R		    MOV  AX, DATA 
+ 0003  8E D8			    MOV  DS, AX 
+				 
+				    ; ---- 输入年份并校验 ---- 
+ 0005  8D 16 0000 R		    LEA  DX, MSG_YEAR 
+ 0009  E8 0000 E		    CALL READ_NUM 
+ 000C  72 55			    JC   INPUT_ERR 
+ 000E  3D 076C			    CMP  AX, 1900 
+ 0011  72 50			    JB   INPUT_ERR 
+ 0013  3D 0833			    CMP  AX, 2099 
+ 0016  77 4B			    JA   INPUT_ERR 
+ 0018  A3 00E7 R		    MOV  YEAR, AX 
+				 
+				    ; ---- 输入月份并校验 ---- 
+ 001B  8D 16 0020 R		    LEA  DX, MSG_MON 
+ 001F  E8 0000 E		    CALL READ_NUM 
+ 0022  72 3F			    JC   INPUT_ERR 
+ 0024  3D 0001			    CMP  AX, 1 
+ 0027  72 3A			    JB   INPUT_ERR 
+ 0029  3D 000C			    CMP  AX, 12 
+ 002C  77 35			    JA   INPUT_ERR 
+ 002E  A3 00E9 R		    MOV  MONTH, AX 
+				 
+				    ; ---- 本月天数：堆栈传参，跨段
+				远调用 ---- 
+ 0031  FF 36 00E7 R		    PUSH YEAR 
+ 0035  FF 36 00E9 R		    PUSH MONTH 
+ 0039  9A 0000 ---- E		    CALL FAR PTR DAYS_IN_MONTH 
+ 003E  83 C4 04			    ADD  SP, 4 
+ 0041  A3 00ED R		    MOV  DAYS, AX 
+				 
+				    ; ---- 1 号列号：寄存器传参，跨�
+				��远调用 ---- 
+ 0044  8B 1E 00E7 R		    MOV  BX, YEAR 
+ 0048  8B 0E 00E9 R		    MOV  CX, MONTH 
+ 004C  9A 0000 ---- E		    CALL FAR PTR GET_START_COL 
+ 0051  A3 00EB R		    MOV  STARTCOL, AX 
+				 
+				    ; ---- 输出 ---- 
+ 0054  9A 0000 ---- E		    CALL FAR PTR PRINT_HEADER 
+ 0059  9A 0000 ---- E		    CALL FAR PTR PRINT_GRID 
+				 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:33
+                                                             Page     1-5
+
+
+ 005E  B8 4C00			    MOV  AX, 4C00H 
+ 0061  CD 21			    INT  21H 
+				 
+ 0063				INPUT_ERR: 
+				    PRINT_STR MSG_ERR 
+ 0063  8D 16 003C R          1	    LEA  DX, MSG_ERR 
+ 0067  B4 09                 1	    MOV  AH, 09H 
+ 0069  CD 21                 1	    INT  21H 
+ 006B  B8 4C01			    MOV  AX, 4C01H 
+ 006E  CD 21			    INT  21H 
+				 
+ 0070				CODE ENDS 
+				END START 
+
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:33
+                                                             Symbols-1
+
+
+Macros:
+
+		N a m e			Lines
+
+NEWLINE  . . . . . . . . . . . .  	   2
+POP4 . . . . . . . . . . . . . .  	   4
+PRINT_STR  . . . . . . . . . . .  	   3
+PUSH4  . . . . . . . . . . . . .  	   4
+PUTCH  . . . . . . . . . . . . .  	   3
+
+Segments and Groups:
+
+                N a m e         	Length	 Align	Combine Class
+
+CODE . . . . . . . . . . . . . .  	0070	PARA	PUBLIC	'CODE'
+DATA . . . . . . . . . . . . . .  	00EF	PARA	PUBLIC	'DATA'
+STACK  . . . . . . . . . . . . .  	0400	PARA	STACK	
+
+Symbols:            
+
+                N a m e         	Type	 Value	 Attr
+
+BUF  . . . . . . . . . . . . . .  	L BYTE	00DF	DATA	Global
+
+CRLF . . . . . . . . . . . . . .  	L BYTE	004B	DATA	Global
+
+DAYS . . . . . . . . . . . . . .  	L WORD	00ED	DATA	Global
+DAYS_IN_MONTH  . . . . . . . . .  	L FAR 	0000		External
+
+GET_START_COL  . . . . . . . . .  	L FAR 	0000		External
+
+INPUT_ERR  . . . . . . . . . . .  	L NEAR	0063	CODE
+
+MDTAB  . . . . . . . . . . . . .  	L BYTE	00D3	DATA	Global
+MNAME1 . . . . . . . . . . . . .  	L BYTE	007D	DATA
+MNAME10  . . . . . . . . . . . .  	L BYTE	00B9	DATA
+MNAME11  . . . . . . . . . . . .  	L BYTE	00C1	DATA
+MNAME12  . . . . . . . . . . . .  	L BYTE	00CA	DATA
+MNAME2 . . . . . . . . . . . . .  	L BYTE	0085	DATA
+MNAME3 . . . . . . . . . . . . .  	L BYTE	008E	DATA
+MNAME4 . . . . . . . . . . . . .  	L BYTE	0094	DATA
+MNAME5 . . . . . . . . . . . . .  	L BYTE	009A	DATA
+MNAME6 . . . . . . . . . . . . .  	L BYTE	009E	DATA
+MNAME7 . . . . . . . . . . . . .  	L BYTE	00A3	DATA
+MNAME8 . . . . . . . . . . . . .  	L BYTE	00A8	DATA
+MNAME9 . . . . . . . . . . . . .  	L BYTE	00AF	DATA
+MNAMEPTR . . . . . . . . . . . .  	L WORD	0065	DATA	Global
+MONTH  . . . . . . . . . . . . .  	L WORD	00E9	DATA	Global
+MSG_ERR  . . . . . . . . . . . .  	L BYTE	003C	DATA	Global
+MSG_MON  . . . . . . . . . . . .  	L BYTE	0020	DATA	Global
+MSG_YEAR . . . . . . . . . . . .  	L BYTE	0000	DATA	Global
+
+PRINT_GRID . . . . . . . . . . .  	L FAR 	0000		External
+PRINT_HEADER . . . . . . . . . .  	L FAR 	0000		External
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:33
+                                                             Symbols-2
+
+
+
+READ_NUM . . . . . . . . . . . .  	L NEAR	0000		External
+
+START  . . . . . . . . . . . . .  	L NEAR	0000	CODE
+STARTCOL . . . . . . . . . . . .  	L WORD	00EB	DATA	Global
+
+WEEKHEAD . . . . . . . . . . . .  	L BYTE	004E	DATA	Global
+
+YEAR . . . . . . . . . . . . . .  	L WORD	00E7	DATA	Global
+
+@FILENAME  . . . . . . . . . . .  	TEXT  main		
+
+
+    162 Source  Lines
+    166 Total   Lines
+     41 Symbols
+
+  51170 + 448990 Bytes symbol space free
+
+      0 Warning Errors
+      0 Severe  Errors

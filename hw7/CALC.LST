@@ -1,0 +1,239 @@
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:14
+                                                             Page     1-1
+
+
+				; =============================================
+				=============== 
+				; 模块 3：calc.asm —— 日期计算 
+				; 
+				; 本模块使用独立的代码段 CALC，因�
+				�� main.asm 调用这里的 
+				; 过程必须用远调用（9A），由 LINK �
+				��入 CALC 的段基址。 
+				; 模块内部 IS_LEAP 是 NEAR，调用它仍�
+				��近调用（E8）。 
+				; =============================================
+				=============== 
+				EXTRN MDTAB:BYTE 
+				 
+ 0000				DATA SEGMENT PUBLIC 'DATA' 
+ 0000				DATA ENDS 
+				 
+ 0000				CALC SEGMENT PUBLIC 'CODE' 
+				    ASSUME CS:CALC, DS:DATA 
+				 
+				    PUBLIC IS_LEAP, DAYS_IN_MONTH, GET_START_CO
+				L 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; IS_LEAP：寄存器传参 
+				;   入口：BX = 年    出口：AX = 1 闰年
+				 / 0 平年 
+				;   只破坏 AX，其他寄存器不变 
+				; ---------------------------------------------
+				--------------- 
+ 0000				IS_LEAP PROC NEAR 
+ 0000  51			    PUSH CX 
+ 0001  52			    PUSH DX 
+				 
+ 0002  8B C3			    MOV  AX, BX 
+ 0004  33 D2			    XOR  DX, DX 
+ 0006  B9 0190			    MOV  CX, 400 
+ 0009  F7 F1			    DIV  CX 
+ 000B  85 D2			    TEST DX, DX 
+ 000D  74 1F			    JZ   LEAP_YES 
+				 
+ 000F  8B C3			    MOV  AX, BX 
+ 0011  33 D2			    XOR  DX, DX 
+ 0013  B9 0064			    MOV  CX, 100 
+ 0016  F7 F1			    DIV  CX 
+ 0018  85 D2			    TEST DX, DX 
+ 001A  74 0D			    JZ   LEAP_NO 
+				 
+ 001C  8B C3			    MOV  AX, BX 
+ 001E  33 D2			    XOR  DX, DX 
+ 0020  B9 0004			    MOV  CX, 4 
+ 0023  F7 F1			    DIV  CX 
+ 0025  85 D2			    TEST DX, DX 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:14
+                                                             Page     1-2
+
+
+ 0027  74 05			    JZ   LEAP_YES 
+				 
+ 0029				LEAP_NO: 
+ 0029  33 C0			    XOR  AX, AX 
+ 002B  EB 04 90			    JMP  LEAP_OUT 
+ 002E				LEAP_YES: 
+ 002E  B8 0001			    MOV  AX, 1 
+ 0031				LEAP_OUT: 
+ 0031  5A			    POP  DX 
+ 0032  59			    POP  CX 
+ 0033  C3			    RET 
+ 0034				IS_LEAP ENDP 
+				 
+				; ---------------------------------------------
+				--------------- 
+				; DAYS_IN_MONTH：堆栈传参（远调用，�
+				�回地址占 4 字节） 
+				;   调用：PUSH 年 / PUSH 月 / CALL / ADD S
+				P,4 
+				;   出口：AX = 天数 
+				; ---------------------------------------------
+				--------------- 
+ 0034				DAYS_IN_MONTH PROC FAR 
+ 0034  55			    PUSH BP 
+ 0035  8B EC			    MOV  BP, SP 
+ 0037  53			    PUSH BX 
+ 0038  56			    PUSH SI 
+				 
+ 0039  8B 76 06			    MOV  SI, [BP+6]               ; [BP+6] = �
+				� 
+ 003C  8B 5E 08			    MOV  BX, [BP+8]               ; [BP+8] = �
+				� 
+ 003F  83 FE 02			    CMP  SI, 2 
+ 0042  75 09			    JNE  DIM_TABLE 
+				 
+ 0044  E8 0000 R		    CALL IS_LEAP 
+ 0047  05 001C			    ADD  AX, 28 
+ 004A  EB 0C 90			    JMP  DIM_OUT 
+				 
+ 004D				DIM_TABLE: 
+ 004D  BE 0000 E		    MOV  SI, OFFSET MDTAB 
+ 0050  03 76 06			    ADD  SI, [BP+6] 
+ 0053  4E			    DEC  SI 
+ 0054  8A 04			    MOV  AL, [SI] 
+ 0056  32 E4			    XOR  AH, AH 
+				 
+ 0058				DIM_OUT: 
+ 0058  5E			    POP  SI 
+ 0059  5B			    POP  BX 
+ 005A  5D			    POP  BP 
+ 005B  CB			    RET 
+ 005C				DAYS_IN_MONTH ENDP 
+				 
+				; ---------------------------------------------
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:14
+                                                             Page     1-3
+
+
+				--------------- 
+				; GET_START_COL：寄存器传参 
+				;   入口：BX = 年，CX = 月    出口：AX
+				 = 列号（0=Sunday） 
+				;   算法：1900-01-01 是星期一，列号 =
+				 (天数 + 1) mod 7 
+				; ---------------------------------------------
+				--------------- 
+ 005C				GET_START_COL PROC FAR 
+ 005C  55			    PUSH BP 
+ 005D  8B EC			    MOV  BP, SP 
+ 005F  53			    PUSH BX 
+ 0060  51			    PUSH CX 
+ 0061  52			    PUSH DX 
+ 0062  56			    PUSH SI 
+ 0063  57			    PUSH DI 
+				 
+ 0064  8B F3			    MOV  SI, BX                   ; SI = 目标
+				年 
+ 0066  8B D1			    MOV  DX, CX                   ; DX = 目标
+				月 
+ 0068  33 FF			    XOR  DI, DI                   ; DI = 累计
+				天数 
+				 
+ 006A  B9 076C			    MOV  CX, 1900 
+ 006D				GSC_YEAR: 
+ 006D  3B CE			    CMP  CX, SI 
+ 006F  73 0E			    JAE  GSC_MONTHS 
+ 0071  81 C7 016D		    ADD  DI, 365 
+ 0075  8B D9			    MOV  BX, CX 
+ 0077  E8 0000 R		    CALL IS_LEAP 
+ 007A  03 F8			    ADD  DI, AX 
+ 007C  41			    INC  CX 
+ 007D  EB EE			    JMP  GSC_YEAR 
+				 
+ 007F				GSC_MONTHS: 
+ 007F  B9 0001			    MOV  CX, 1 
+ 0082				GSC_MLOOP: 
+ 0082  3B CA			    CMP  CX, DX 
+ 0084  73 0F			    JAE  GSC_DONE 
+ 0086  56			    PUSH SI 
+ 0087  51			    PUSH CX 
+ 0088  9A 0034 ---- R		    CALL DAYS_IN_MONTH 
+ 008D  83 C4 04			    ADD  SP, 4 
+ 0090  03 F8			    ADD  DI, AX 
+ 0092  41			    INC  CX 
+ 0093  EB ED			    JMP  GSC_MLOOP 
+				 
+ 0095				GSC_DONE: 
+ 0095  8B C7			    MOV  AX, DI 
+ 0097  33 D2			    XOR  DX, DX 
+ 0099  BB 0007			    MOV  BX, 7 
+ 009C  F7 F3			    DIV  BX 
+ 009E  8B C2			    MOV  AX, DX 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:14
+                                                             Page     1-4
+
+
+ 00A0  40			    INC  AX 
+ 00A1  3D 0007			    CMP  AX, 7 
+ 00A4  72 03			    JB   GSC_RET 
+ 00A6  2D 0007			    SUB  AX, 7 
+ 00A9				GSC_RET: 
+ 00A9  5F			    POP  DI 
+ 00AA  5E			    POP  SI 
+ 00AB  5A			    POP  DX 
+ 00AC  59			    POP  CX 
+ 00AD  5B			    POP  BX 
+ 00AE  5D			    POP  BP 
+ 00AF  CB			    RET 
+ 00B0				GET_START_COL ENDP 
+				 
+ 00B0				CALC ENDS 
+				END 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:58:14
+                                                             Symbols-1
+
+
+Segments and Groups:
+
+                N a m e         	Length	 Align	Combine Class
+
+CALC . . . . . . . . . . . . . .  	00B0	PARA	PUBLIC	'CODE'
+DATA . . . . . . . . . . . . . .  	0000	PARA	PUBLIC	'DATA'
+
+Symbols:            
+
+                N a m e         	Type	 Value	 Attr
+
+DAYS_IN_MONTH  . . . . . . . . .  	F PROC	0034	CALC	Global	Length = 0028
+DIM_OUT  . . . . . . . . . . . .  	L NEAR	0058	CALC
+DIM_TABLE  . . . . . . . . . . .  	L NEAR	004D	CALC
+
+GET_START_COL  . . . . . . . . .  	F PROC	005C	CALC	Global	Length = 0054
+GSC_DONE . . . . . . . . . . . .  	L NEAR	0095	CALC
+GSC_MLOOP  . . . . . . . . . . .  	L NEAR	0082	CALC
+GSC_MONTHS . . . . . . . . . . .  	L NEAR	007F	CALC
+GSC_RET  . . . . . . . . . . . .  	L NEAR	00A9	CALC
+GSC_YEAR . . . . . . . . . . . .  	L NEAR	006D	CALC
+
+IS_LEAP  . . . . . . . . . . . .  	N PROC	0000	CALC	Global	Length = 0034
+
+LEAP_NO  . . . . . . . . . . . .  	L NEAR	0029	CALC
+LEAP_OUT . . . . . . . . . . . .  	L NEAR	0031	CALC
+LEAP_YES . . . . . . . . . . . .  	L NEAR	002E	CALC
+
+MDTAB  . . . . . . . . . . . . .  	V BYTE	0000		External
+
+@FILENAME  . . . . . . . . . . .  	TEXT  calc		
+
+
+    156 Source  Lines
+    156 Total   Lines
+     19 Symbols
+
+  51104 + 465440 Bytes symbol space free
+
+      0 Warning Errors
+      0 Severe  Errors

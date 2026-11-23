@@ -1,0 +1,57 @@
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:50:37
+                                                             Page     1-1
+
+
+ 0000				CODE1 SEGMENT 
+				    ASSUME CS:CODE1 
+ 0000				START: 
+ 0000  E9 00CB R		    JMP NEAR PTR LONG_TARGET   ; 距离 > 127 �
+				��节，只能是近跳转 
+ 0003  0064[			    DW 100 DUP(0) 
+	   0000			
+			 ]	
+				
+ 00CB				LONG_TARGET: 
+ 00CB  EA 0000 ---- R		    JMP FAR PTR FAR_TARGET     ; 跳到另一�
+				�代码段，必须是远跳转 
+ 00D0				CODE1 ENDS 
+				 
+ 0000				CODE2 SEGMENT 
+				    ASSUME CS:CODE2 
+ 0000				FAR_TARGET: 
+ 0000  B8 4C00			    MOV AX, 4C00H 
+ 0003  CD 21			    INT 21H 
+ 0005				CODE2 ENDS 
+				END START 
+Microsoft (R) Macro Assembler Version 5.00                  11/20/26 19:50:37
+                                                             Symbols-1
+
+
+Segments and Groups:
+
+                N a m e         	Length	 Align	Combine Class
+
+CODE1  . . . . . . . . . . . . .  	00D0	PARA	NONE	
+CODE2  . . . . . . . . . . . . .  	0005	PARA	NONE	
+
+Symbols:            
+
+                N a m e         	Type	 Value	 Attr
+
+FAR_TARGET . . . . . . . . . . .  	L NEAR	0000	CODE2
+
+LONG_TARGET  . . . . . . . . . .  	L NEAR	00CB	CODE1
+
+START  . . . . . . . . . . . . .  	L NEAR	0000	CODE1
+
+@FILENAME  . . . . . . . . . . .  	TEXT  jump		
+
+
+     16 Source  Lines
+     16 Total   Lines
+      7 Symbols
+
+  51178 + 465366 Bytes symbol space free
+
+      0 Warning Errors
+      0 Severe  Errors

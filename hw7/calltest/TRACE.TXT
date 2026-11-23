@@ -1,0 +1,84 @@
+-u
+078A:0000 E80D00        CALL	0010                               
+078A:0003 E81A00        CALL	0020                               
+078A:0006 9A00008D07    CALL	078D:0000                          
+078A:000B B8004C        MOV	AX,4C00                            
+078A:000E CD21          INT	21                                 
+078A:0010 B81111        MOV	AX,1111                            
+078A:0013 C3            RET	                                   
+078A:0014 0000          ADD	[BX+SI],AL                         
+078A:0016 0000          ADD	[BX+SI],AL                         
+078A:0018 0000          ADD	[BX+SI],AL                         
+078A:001A 0000          ADD	[BX+SI],AL                         
+078A:001C 0000          ADD	[BX+SI],AL                         
+078A:001E 0000          ADD	[BX+SI],AL                         
+-r
+AX=FFFF  BX=0000  CX=0234  DX=0000  SP=0200  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078A  IP=0000   NV UP EI PL NZ NA PO NC 
+078A:0000 E80D00        CALL	0010                               
+-t
+
+AX=FFFF  BX=0000  CX=0234  DX=0000  SP=01FE  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078A  IP=0010   NV UP EI PL NZ NA PO NC 
+078A:0010 B81111        MOV	AX,1111                            
+-d 076a:01f0 l 20
+076A:01F0  00 00 00 00 FF FF 00 00-10 00 8A 07 A3 01 03 00   ................
+076A:0200  E8 0D 00 E8 1A 00 9A 00-00 8D 07 B8 00 4C CD 21   .............L.!
+-t
+
+AX=1111  BX=0000  CX=0234  DX=0000  SP=01FE  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078A  IP=0013   NV UP EI PL NZ NA PO NC 
+078A:0013 C3            RET	                                   
+-t
+
+AX=1111  BX=0000  CX=0234  DX=0000  SP=0200  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078A  IP=0003   NV UP EI PL NZ NA PO NC 
+078A:0003 E81A00        CALL	0020                               
+-d 076a:01f0 l 20
+076A:01F0  00 00 00 00 11 11 11 11-00 00 03 00 8A 07 A3 01   ................
+076A:0200  E8 0D 00 E8 1A 00 9A 00-00 8D 07 B8 00 4C CD 21   .............L.!
+-t
+
+AX=1111  BX=0000  CX=0234  DX=0000  SP=01FE  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078A  IP=0020   NV UP EI PL NZ NA PO NC 
+078A:0020 BB2222        MOV	BX,2222                            
+-d 076a:01f0 l 20
+076A:01F0  00 00 00 00 11 11 00 00-20 00 8A 07 A3 01 06 00   ........ .......
+076A:0200  E8 0D 00 E8 1A 00 9A 00-00 8D 07 B8 00 4C CD 21   .............L.!
+-t
+
+AX=1111  BX=2222  CX=0234  DX=0000  SP=01FE  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078A  IP=0023   NV UP EI PL NZ NA PO NC 
+078A:0023 C3            RET	                                   
+-t
+
+AX=1111  BX=2222  CX=0234  DX=0000  SP=0200  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078A  IP=0006   NV UP EI PL NZ NA PO NC 
+078A:0006 9A00008D07    CALL	078D:0000                          
+-t
+
+AX=1111  BX=2222  CX=0234  DX=0000  SP=01FC  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078D  IP=0000   NV UP EI PL NZ NA PO NC 
+078D:0000 B93333        MOV	CX,3333                            
+-d 076a:01f0 l 20
+076A:01F0  00 00 11 11 00 00 00 00-8D 07 A3 01 0B 00 8A 07   ................
+076A:0200  E8 0D 00 E8 1A 00 9A 00-00 8D 07 B8 00 4C CD 21   .............L.!
+-t
+
+AX=1111  BX=2222  CX=3333  DX=0000  SP=01FC  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078D  IP=0003   NV UP EI PL NZ NA PO NC 
+078D:0003 CB            RETF	                                   
+-t
+
+AX=1111  BX=2222  CX=3333  DX=0000  SP=0200  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078A  IP=000B   NV UP EI PL NZ NA PO NC 
+078A:000B B8004C        MOV	AX,4C00                            
+-t
+
+AX=4C00  BX=2222  CX=3333  DX=0000  SP=0200  BP=0000  SI=0000  DI=0000  
+DS=075A  ES=075A  SS=076A  CS=078A  IP=000E   NV UP EI PL NZ NA PO NC 
+078A:000E CD21          INT	21                                 
+-d 076a:01f0 l 20
+076A:01F0  00 00 11 11 00 00 00 4C-00 00 0E 00 8A 07 A3 01   .......L........
+076A:0200  E8 0D 00 E8 1A 00 9A 00-00 8D 07 B8 00 4C CD 21   .............L.!
+-q
