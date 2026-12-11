@@ -2,6 +2,27 @@
 
 从 S01 的一个字符，到 S11 的完整游戏。每个编号都有一份完整的 MASM 源码和一个独立的 16 位 DOS EXE。可以直接玩 S11，也可以按顺序阅读、修改和测试各阶段。
 
+## 在 Windows 上运行
+
+1. 从 [DOSBox 官网](https://www.dosbox.com/download.php?main=1) 下载并安装 Windows 版 DOSBox（如 DOSBox 0.74），或使用 winget 安装：`winget install DOSBox.DOSBox`。安装后从开始菜单启动 DOSBox（常见安装路径为 `C:\Program Files (x86)\DOSBox-0.74\DOSBox.exe`）。
+2. 在 DOSBox 窗口中逐行输入以下命令。如果项目位于其他路径，请替换为本机实际的 `final_project` 目录；路径含空格时保留双引号。
+
+   ```dos
+   mount c "E:\myassembly\final_project"
+   c:
+   S11
+   ```
+
+   如果已在 DOSBox 配置文件（`%LOCALAPPDATA%\DOSBox\dosbox-0.74.conf` 的 `[autoexec]` 段）中将上级目录 `E:\myassembly` 挂载为 `D:`，也可以直接进入子目录运行（因 `final_project` 超过 DOS 8.3 短文件名限制，在 DOS 中显示为 `FINAL_~1`）：
+
+   ```dos
+   d:
+   cd FINAL_~1
+   S11
+   ```
+
+3. 操作方式：按 **1 / 2 / 3** 选择简单、普通、困难。用 **方向键或 WASD** 转向，吃到红色星号 `*` 得 1 分。撞墙或撞到自己后按 **R** 回到难度选择，按 **Esc** 退出并返回 DOS 提示符。运行其他阶段时，把命令中的 `S11` 换成 `S01` 至 `S10` 即可。
+
 ## 在 Mac 上运行
 
 1. 在 macOS 终端运行 `brew install --cask dosbox`，随后打开 DOSBox。经典 DOSBox 的 Homebrew 版本是 Intel 应用，Apple Silicon 机型需要 Rosetta 2。
@@ -13,13 +34,26 @@
    S11
    ```
 
-3. 按 **1 / 2 / 3** 选择简单、普通、困难。用 **方向键或 WASD** 转向，吃到红色星号得 1 分。撞墙或撞到自己后按 **R** 回到难度选择，按 **Esc** 退出。运行其他阶段时，把命令中的 S11 换成相应编号即可。
+3. 操作方式同上（按 **1 / 2 / 3** 选难度，**方向键 / WASD** 转向，结束后按 **R** 重开，**Esc** 退出）。
 
-参考资料：[Homebrew 的 DOSBox 安装说明](https://formulae.brew.sh/cask/dosbox) · [DOSBox 的 MOUNT 命令](https://www.dosbox.com/wiki/MOUNT)
+参考资料：[DOSBox 官方下载](https://www.dosbox.com/download.php?main=1) · [Homebrew 的 DOSBox 安装说明](https://formulae.brew.sh/cask/dosbox) · [DOSBox 的 MOUNT 命令](https://www.dosbox.com/wiki/MOUNT)
 
 ## 使用 MASM 5.0 重新编译
 
-将课程提供的 DOS 版 MASM.EXE 和 LINK.EXE 放在 DOSBox 能访问的目录。若工具与源码位于同一目录，直接运行下列命令。若工具单独挂载在 T 盘根目录，先输入 `PATH T:\;Z:\`。编译 S01 至 S10 的方法相同。
+将课程提供的 DOS 版 `MASM.EXE` 和 `LINK.EXE` 放在 DOSBox 能访问的目录。若工具与源码位于同一目录，直接运行下列命令；若工具单独挂载在 `T:` 盘根目录（例如本仓库中 `MASM.EXE` 与 `LINK.EXE` 位于上级目录 `E:\myassembly`），先设置搜索路径 `PATH T:\;Z:\`。
+
+在 Windows 下按本仓库默认目录结构重新编译并运行 `S11` 的完整命令如下（编译 `S01` 至 `S10` 只需替换编号）：
+
+```dos
+mount c "E:\myassembly\final_project"
+mount t "E:\myassembly"
+PATH T:\;Z:\
+c:
+BUILD S11
+S11
+```
+
+如果工具与源码位于同一挂载目录，可直接执行：
 
 ```dos
 BUILD S11
@@ -61,6 +95,6 @@ S05 是单独观察数组布局的静态实验。S06 将这个数组接入 S04 �
 
 ## 验证环境
 
-随附 EXE 通过等价语法转换后用 LLVM 的 16 位 x86 汇编器生成，并封装为 DOS MZ 可执行文件。本机缺少 MASM 5.0 和 DOSBox，尚未实测原版汇编、链接和 DOSBox 启动流程。
-
-已在 QEMU 实模式环境用测试加载器装入这 11 个 EXE 的程序映像，通过 BIOS 键盘输入和显存读取检查各阶段的主要显示、操作及退出路径。另验证了吃食后的长度和分数、自撞结束、撞墙结束、重新开始以及难度菜单。测试加载器接管 DOS 退出中断，这部分仍需在 DOSBox 内复核。
+- **Windows + DOSBox 0.74 实测**：在 Windows 环境下使用 DOSBox 0.74 与课程提供的 DOS 版 Microsoft Macro Assembler 5.00（`MASM.EXE`）和 Microsoft Overlay Linker 3.60（`LINK.EXE`），通过 `BUILD.BAT` 重新汇编并链接 `S01.ASM` 至 `S11.ASM`，全部 11 个阶段均以 `0 Warning Errors`、`0 Severe Errors` 生成当前随附的 16 位 DOS EXE。
+- **DOSBox 逐阶段运行测试**：在 DOSBox 0.74 中逐一启动并操作 `S01.EXE` 至 `S11.EXE`，实测验证了各阶段的显存绘制、边框、按键转向（方向键与 WASD）、自动移动、蛇身队列移位、食物生成、吃食增长与计分、撞墙结束、按 `R` 重开、三档难度速度切换，以及按 `Esc` / 任意键正常通过 `INT 21h / 4C00h` 退出并返回 DOS 提示符。
+- **QEMU 实模式历史测试**：此前亦在 QEMU 实模式环境用测试加载器验证过 11 个阶段的主要显示、吃食增长、计分、自撞、撞墙、重开与难度菜单逻辑。
