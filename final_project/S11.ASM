@@ -1,7 +1,8 @@
 ; Stage 11 - Choose difficulty
 ; 8086 / MASM 5.0. Coordinates: DH = row, DL = column.
 STACKSEG SEGMENT PARA STACK 'STACK'
-    dw 128 dup (?)
+;分配128个字 共256个字节
+    dw 128 dup (?)  
 STACKSEG ENDS
 GAME SEGMENT PARA PUBLIC 'CODE'
     ASSUME CS:GAME, DS:GAME, SS:STACKSEG
@@ -380,4 +381,5 @@ score_print:
     ret
 show_score ENDP
 GAME ENDS
+;指定程序从 start: 开始执行。
 END start
